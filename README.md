@@ -1,4 +1,3 @@
-[github-readme.md](https://github.com/user-attachments/files/36727260/github-readme.md)
 # BakıƏmlak ML — Mənzil Qiyməti Proqnozlaşdırıcısı
 
 Bakı şəhəri üzrə mənzil xüsusiyyətlərinə əsasən bazar qiymətini (`AZN`) proqnozlaşdıran end-to-end **Machine Learning** və **Flask** veb tətbiqidir. Layihə 4 fərqli reqressiya modelini eyni məlumat dəsti üzərində öyrədir, metrikalara görə müqayisə edir və ən yaxşı modeli interaktiv veb interfeys və REST API vasitəsilə təqdim edir.
