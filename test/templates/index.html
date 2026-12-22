@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BakıƏmlak ML — Mənzil Qiyməti Proqnozlaşdırıcısı</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M3 10.5L12 3L21 10.5V20C21 20.55 20.55 21 20 21H4C3.45 21 3 20.55 3 20V10.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M8 17V13M12 17V10M16 17V14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h1>BakıƏmlak ML</h1>
+          <p class="brand-sub">Mənzil qiyməti proqnozlaşdırma sistemi</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Əsas bölmələr">
+        <button class="nav-tab active" data-tab="predict" role="tab" aria-selected="true">Proqnoz</button>
+        <button class="nav-tab" data-tab="analytics" role="tab" aria-selected="false">Model Analizi</button>
+        <button class="nav-tab" data-tab="dataset" role="tab" aria-selected="false">Dataset</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <div class="model-pill" id="headerModelBadge" title="Ən yaxşı model">
+          <span class="status-dot"></span>
+          <span id="headerModelText">Model yüklənir...</span>
+        </div>
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="Görünüş rejimini dəyiş" title="İşıqlı / Qaranlıq rejim">
+          <svg id="themeIconSun" width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2"/>
+            <path d="M12 2V4M12 20V22M4.93 4.93L6.34 6.34M17.66 17.66L19.07 19.07M2 12H4M20 12H22M4.93 19.07L6.34 17.66M17.66 6.34L19.07 4.93" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <svg id="themeIconMoon" width="18" height="18" viewBox="0 0 24 24" fill="none" style="display:none;">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="errorBanner" class="banner banner-error" hidden></div>
+    <div id="infoBanner" class="banner banner-info" hidden></div>
+
+    <!-- ============ TAB 1: PROQNOZ ============ -->
+    <section id="tab-predict" class="tab-panel active">
+      <div class="predict-layout">
+        <!-- Input Card -->
+        <div class="card form-card">
+          <div class="card-header">
+            <div>
+              <h2>Mənzil parametrləri</h2>
+              <p class="card-desc">Dəyərləri dəyişin — qiymət avtomatik yenilənir</p>
+            </div>
+          </div>
+
+          <div class="presets-wrap">
+            <span class="presets-label">Sürətli nümunələr:</span>
+            <div class="presets-list" id="presetsList"></div>
+          </div>
+
+          <form id="predictForm" novalidate>
+            <div class="field-group">
+              <label for="district">Rayon</label>
+              <select id="district" name="district"></select>
+            </div>
+
+            <div class="field-group">
+              <div class="label-row">
+                <label for="area_sqm">Sahə (m²)</label>
+                <div class="value-chip"><span id="areaDisplay">78</span> m²</div>
+              </div>
+              <input type="range" id="area_sqm_range" min="25" max="280" step="1" value="78" />
+              <input type="number" id="area_sqm" name="area_sqm" min="20" max="400" step="0.5" value="78" class="compact-num" />
+            </div>
+
+            <div class="form-row-3">
+              <div class="field-group">
+                <label for="rooms">Otaq sayı</label>
+                <select id="rooms" name="rooms">
+                  <option value="1">1 otaqlı</option>
+                  <option value="2" selected>2 otaqlı</option>
+                  <option value="3">3 otaqlı</option>
+                  <option value="4">4 otaqlı</option>
+                  <option value="5">5 otaqlı</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="floor">Mərtəbə</label>
+                <input type="number" id="floor" name="floor" min="1" max="35" value="9" />
+              </div>
+              <div class="field-group">
+                <label for="total_floors">Cəmi mərtəbə</label>
+                <input type="number" id="total_floors" name="total_floors" min="1" max="35" value="16" />
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label>Tikili növü</label>
+              <div class="segmented" data-target="building_type">
+                <button type="button" class="seg-btn active" data-value="Yeni tikili">Yeni tikili</button>
+                <button type="button" class="seg-btn" data-value="Köhnə tikili">Köhnə tikili</button>
+              </div>
+              <input type="hidden" id="building_type" name="building_type" value="Yeni tikili" />
+            </div>
+
+            <div class="field-group">
+              <label>Təmir səviyyəsi</label>
+              <div class="segmented segmented-3" data-target="renovation">
+                <button type="button" class="seg-btn" data-value="Təmirsiz">Təmirsiz</button>
+                <button type="button" class="seg-btn" data-value="Orta təmir">Orta təmir</button>
+                <button type="button" class="seg-btn active" data-value="Əla təmir">Əla təmir</button>
+              </div>
+              <input type="hidden" id="renovation" name="renovation" value="Əla təmir" />
+            </div>
+
+            <div class="field-group">
+              <div class="label-row">
+                <label for="metro_distance_min">Metroya məsafə (dəqiqə)</label>
+                <div class="value-chip"><span id="metroDisplay">5</span> dəq</div>
+              </div>
+              <input type="range" id="metro_distance_min" name="metro_distance_min" min="2" max="45" step="1" value="5" />
+            </div>
+
+            <div class="field-group">
+              <label>Əlavə üstünlüklər</label>
+              <div class="toggle-grid">
+                <label class="toggle-pill">
+                  <input type="checkbox" id="has_deed" name="has_deed" checked />
+                  <span>Çıxarış (Kupça)</span>
+                </label>
+                <label class="toggle-pill">
+                  <input type="checkbox" id="has_elevator" name="has_elevator" checked />
+                  <span>Lift</span>
+                </label>
+                <label class="toggle-pill">
+                  <input type="checkbox" id="has_parking" name="has_parking" checked />
+                  <span>Parkinq</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="predictBtn">
+                <span class="btn-spinner" id="predictSpinner" hidden></span>
+                Qiyməti hesabla və tarixçəyə əlavə et
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Results Column -->
+        <div class="results-col">
+          <div class="card hero-card">
+            <div class="hero-top">
+              <span class="eyebrow">Proqnozlaşdırılan bazar qiyməti</span>
+              <span class="badge-soft" id="bestModelNameBadge">—</span>
+            </div>
+            <div class="hero-price-row">
+              <div class="hero-price" id="predictedPrice">—</div>
+              <span class="hero-currency">AZN</span>
+            </div>
+            <div class="hero-submetrics">
+              <div class="submetric">
+                <span class="submetric-label">1 m² qiyməti</span>
+                <strong id="pricePerSqm">—</strong>
+              </div>
+              <div class="submetric">
+                <span class="submetric-label">Rayon ortalaması</span>
+                <strong id="districtAvgPpm">—</strong>
+              </div>
+              <div class="submetric">
+                <span class="submetric-label">Müqayisə</span>
+                <span class="diff-pill" id="districtDiffPill">—</span>
+              </div>
+            </div>
+
+            <div class="range-box">
+              <div class="range-labels">
+                <span>Aşağı hədd: <strong id="rangeLow">—</strong></span>
+                <span>Yuxarı hədd: <strong id="rangeHigh">—</strong></span>
+              </div>
+              <div class="range-track">
+                <div class="range-fill"></div>
+                <div class="range-marker" id="rangeMarker"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="results-grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>4 modelin müqayisəsi</h3>
+                <span class="card-meta">Eyni mənzil üzrə</span>
+              </div>
+              <div id="modelComparisonBars" class="bars-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Qiymətə təsir edən amillər</h3>
+                <span class="card-meta" id="baselineMeta">Baza mənzilə nisbətən</span>
+              </div>
+              <div id="featureImpactsList" class="impacts-list"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Son proqnozlar tarixçəsi</h3>
+                <p class="card-desc">Brauzerdə saxlanılır; klikləyərək parametrləri geri yükləyin</p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" id="clearHistoryBtn">Təmizlə</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="historyTable">
+                <thead>
+                  <tr>
+                    <th>Rayon</th>
+                    <th>Sahə / Otaq</th>
+                    <th>Tikili / Təmir</th>
+                    <th>Proqnoz</th>
+                    <th>AZN/m²</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="historyBody">
+                  <tr><td colspan="6" class="empty-cell">Hələ saxlanmış proqnoz yoxdur.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TAB 2: MODEL ANALİZİ ============ -->
+    <section id="tab-analytics" class="tab-panel">
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <span class="kpi-label">Ən yaxşı model</span>
+          <strong class="kpi-value" id="kpiBestModel">—</strong>
+          <span class="kpi-sub" id="kpiTrainedAt">—</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Test R² skoru</span>
+          <strong class="kpi-value accent" id="kpiR2">—</strong>
+          <span class="kpi-sub" id="kpiCvR2">3-fold CV: —</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Orta mütləq xəta (MAE)</span>
+          <strong class="kpi-value" id="kpiMae">—</strong>
+          <span class="kpi-sub" id="kpiRmse">RMSE: —</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Orta faiz xətası (MAPE)</span>
+          <strong class="kpi-value positive" id="kpiMape">—</strong>
+          <span class="kpi-sub" id="kpiTestSize">—</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Modellərin performans müqayisəsi</h2>
+            <p class="card-desc">Eyni train/test bölgüsü (80% / 20%) və 3-qat çarpaz doğrulama (K-Fold CV) nəticələri</p>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Test R²</th>
+                <th>3-Fold CV R²</th>
+                <th>MAE (AZN)</th>
+                <th>RMSE (AZN)</th>
+                <th>MAPE</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="modelsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="analytics-grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Xüsusiyyət əhəmiyyəti</h3>
+              <p class="card-desc">Ən yaxşı modelin qiymət təyinində istifadə etdiyi çəkilər</p>
+            </div>
+          </div>
+          <div id="featureImportanceChart" class="bars-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Real vs Proqnoz qiymətləri</h3>
+              <p class="card-desc">Test dəstindən 120 təsadüfi mənzil (diaqonal = ideal proqnoz)</p>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="scatterCanvas" width="560" height="320"></canvas>
+            <div class="chart-tooltip" id="scatterTooltip" hidden></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="analytics-grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Rayonlar üzrə orta 1 m² qiyməti</h3>
+              <p class="card-desc">Təlim datasetindəki orta bazar səviyyəsi</p>
+            </div>
+          </div>
+          <div id="districtStatsChart" class="bars-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Qiymət paylanması (Histogram)</h3>
+              <p class="card-desc">Datasetdəki mənzillərin qiymət intervallarına görə sayı</p>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="histCanvas" width="560" height="300"></canvas>
+            <div class="chart-tooltip" id="histTooltip" hidden></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ TAB 3: DATASET ============ -->
+    <section id="tab-dataset" class="tab-panel">
+      <div class="card notice-card">
+        <div class="notice-icon" aria-hidden="true">i</div>
+        <div>
+          <h3>Məlumat mənbəyi haqqında qeyd</h3>
+          <p id="datasetNote">Bu layihədəki təlim məlumatları Bakı daşınmaz əmlak bazarının real qanunauyğunluqlarına uyğun yaradılmış sintetik datasetdir (`data/baku_apartments.csv`). Öz real elan məlumatlarınızı eyni sütunlarla əvəz edib `train_model.py` ilə yenidən öyrədə bilərsiniz.</p>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="card kpi-card">
+          <span class="kpi-label">Cəmi sətir sayı</span>
+          <strong class="kpi-value" id="dsTotalRows">—</strong>
+          <span class="kpi-sub" id="dsSplit">—</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Orta qiymət</span>
+          <strong class="kpi-value" id="dsAvgPrice">—</strong>
+          <span class="kpi-sub" id="dsMedianPrice">Median: —</span>
+        </div>
+        <div class="card kpi-card">
+          <span class="kpi-label">Qiymət aralığı</span>
+          <strong class="kpi-value" id="dsPriceRange">—</strong>
+          <span class="kpi-sub" id="dsAvgPpm">Orta m²: —</span>
+        </div>
+        <div class="card kpi-card retrain-card">
+          <span class="kpi-label">Modeli yenidən öyrət</span>
+          <div class="retrain-controls">
+            <select id="retrainSamples" aria-label="Dataset ölçüsü">
+              <option value="1200">1 200 sətir</option>
+              <option value="2000" selected>2 000 sətir</option>
+              <option value="3200">3 200 sətir</option>
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" id="retrainBtn">
+              <span class="btn-spinner" id="retrainSpinner" hidden></span>
+              Yenidən öyrət
+            </button>
+          </div>
+          <span class="kpi-sub" id="dsTrainedAt">—</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header dataset-header">
+          <div>
+            <h2>Dataset önizləməsi</h2>
+            <p class="card-desc" id="datasetCountLabel">Yüklənir...</p>
+          </div>
+          <div class="dataset-filters">
+            <select id="dsFilterDistrict" aria-label="Rayon filtri">
+              <option value="all">Bütün rayonlar</option>
+            </select>
+            <select id="dsFilterBuilding" aria-label="Tikili növü filtri">
+              <option value="all">Bütün tikili növləri</option>
+              <option value="Yeni tikili">Yeni tikili</option>
+              <option value="Köhnə tikili">Köhnə tikili</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Rayon</th>
+                <th>Sahə</th>
+                <th>Otaq</th>
+                <th>Mərtəbə</th>
+                <th>Tikili</th>
+                <th>Təmir</th>
+                <th>Metro</th>
+                <th>Kupça</th>
+                <th>Qiymət</th>
+                <th>AZN/m²</th>
+              </tr>
+            </thead>
+            <tbody id="datasetBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>BakıƏmlak ML · scikit-learn + XGBoost + Flask + Pure HTML/CSS/JS</span>
+    <span id="footerMeta">—</span>
+  </footer>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
